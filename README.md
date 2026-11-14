@@ -10,7 +10,7 @@ A small, dependency-free **TCP connect and UDP port scanner** with **service and
 version detection** for Linux, written in C11 with plain POSIX sockets and
 pthreads.
 
-![Janus 1.1: banners, CIDR and IPv6](docs/demo.svg)
+![Janus 1.9: host discovery, then service and version detection with a TLS certificate check on a lab network](docs/demo.svg)
 
 Named after Janus, the Roman god of gates and doorways. Ports are doors.
 
@@ -390,9 +390,6 @@ MariaDB, a silent service, JSON, Ctrl+C), latency reporting and `--adaptive`
 (same results, a filtered port in 0.2 s instead of 3 s).
 
 ![make test](docs/test-results.svg)
-
-(The machine in this picture had no IPv6, so its 4 IPv6 checks were skipped:
-126 of the 130. CI runs all of them.)
 
 `make fuzz` runs a mutation fuzzer over every `--sv` parser (SSH, HTTP, TLS
 records and certificates, MySQL, DNS/mDNS, NetBIOS, ...) under AddressSanitizer
