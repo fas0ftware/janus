@@ -478,7 +478,7 @@ it, plus cppcheck.
 ## Roadmap
 
 - ~~Browser front end~~ (`web/`, see above)
-- Integration as the scanning engine of `network-monitor` (via `--json`)
+- Integration as the scanning engine of [Lynceus](https://github.com/fas0ftware/lynceus) (via `--json`; Cerberus already uses it)
 
 ## Changelog
 

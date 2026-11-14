@@ -29,7 +29,7 @@ void print_result_text(const scan_report *report);
 
 /*
  * Machine-readable JSON (open ports only, plus metadata and counts),
- * meant to be read by other programs such as network-monitor.
+ * meant to be read by other programs such as Cerberus or Lynceus.
  */
 void print_result_json(const scan_report *report);
 
