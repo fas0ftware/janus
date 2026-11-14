@@ -21,6 +21,8 @@ jobs:
         run: make CC=${{ matrix.cc }} CFLAGS="-std=c11 -Wall -Wextra -Wpedantic -Werror -D_POSIX_C_SOURCE=200809L -pthread"
       - name: Unit and end-to-end tests
         run: make CC=${{ matrix.cc }} test
+      - name: Web interface tests
+        run: python3 -m unittest discover -s web -p 'test_*.py'
       - name: Sanitizers, valgrind, ThreadSanitizer
         run: make CC=${{ matrix.cc }} check
       - name: Static analysis (cppcheck)

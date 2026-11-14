@@ -23,3 +23,6 @@ test-gorselleri/
 # Personal scan results of real networks (never commit)
 tarama/
 *.scan.txt
+
+# Python
+__pycache__/

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Janus Web</title>
+  <link rel="icon" href="/static/janus.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img src="/static/janus.svg" alt="" width="28" height="28">
+      <span class="brand__name">Janus</span>
+      <span class="brand__ver" id="version">…</span>
+    </div>
+    <p class="top__note">Scan only devices you own or are allowed to test.</p>
+  </header>
+
+  <main class="layout">
+    <section class="panel form-panel" aria-labelledby="scan-title">
+      <h1 id="scan-title" class="panel__title">New scan</h1>
+      <form id="scan-form" novalidate>
+        <label class="field">
+          <span class="field__label">Target</span>
+          <input id="target" name="target" type="text" required autocomplete="off" spellcheck="false"
+                 placeholder="192.168.1.0/24, nas.home or 10.0.0.5,10.0.0.9">
+        </label>
+
+        <fieldset class="field">
+          <legend class="field__label">Ports</legend>
+          <div class="seg" role="radiogroup">
+            <label><input type="radio" name="preset" value="top20" checked><span>Top 20</span></label>
+            <label><input type="radio" name="preset" value="top100"><span>Top 100</span></label>
+            <label><input type="radio" name="preset" value="well-known"><span>1–1024</span></label>
+            <label><input type="radio" name="preset" value="custom"><span>Custom</span></label>
+          </div>
+          <input id="ports" name="ports" type="text" placeholder="22,80,443,8000-8100" hidden autocomplete="off">
+        </fieldset>
+
+        <fieldset class="field options">
+          <legend class="field__label">Options</legend>
+          <label class="opt"><input type="checkbox" name="sv" checked>
+            <span><b>Service &amp; version</b><small>What really runs: OpenSSH 9.7, nginx 1.27, TLS certificates, STARTTLS</small></span></label>
+          <label class="opt"><input type="checkbox" name="discover" checked>
+            <span><b>Host discovery</b><small>Find who answers first, skip silent addresses</small></span></label>
+          <label class="opt"><input type="checkbox" name="adaptive" checked>
+            <span><b>Adaptive timeouts</b><small>Wait only as long as each host's measured latency needs</small></span></label>
+          <label class="opt"><input type="checkbox" name="udp">
+            <span><b>UDP instead of TCP</b><small>DNS, NTP, NetBIOS, SSDP, mDNS…</small></span></label>
+          <label class="opt"><input type="checkbox" name="banner">
+            <span><b>Banners</b><small>Show the first line each service sends</small></span></label>
+        </fieldset>
+
+        <label class="field field--inline">
+          <span class="field__label">Timeout</span>
+          <input id="timeout" name="timeout" type="number" min="50" max="10000" step="50" value="1000">
+          <span class="field__unit">ms per port</span>
+        </label>
+
+        <p class="error" id="form-error" role="alert" hidden></p>
+        <div class="actions">
+          <button class="btn btn--primary" type="submit" id="scan-btn">Scan</button>
+          <button class="btn" type="button" id="stop-btn" hidden>Stop</button>
+        </div>
+      </form>
+
+      <h2 class="panel__subtitle">History</h2>
+      <ol class="history" id="history"><li class="muted">No scans yet.</li></ol>
+    </section>
+
+    <section class="results" aria-live="polite">
+      <div class="empty" id="empty">
+        <img src="/static/janus.svg" alt="" width="64" height="64">
+        <p>Enter a target and press <b>Scan</b>.</p>
+        <p class="muted">Results show each host, its open ports, what runs on them, certificates and warnings.</p>
+      </div>
+
+      <div id="report" hidden>
+        <div class="report-head">
+          <div>
+            <h2 class="report-title" id="report-title"></h2>
+            <p class="muted" id="report-sub"></p>
+          </div>
+          <div class="report-actions">
+            <span class="status" id="status"></span>
+            <button class="btn btn--small" type="button" id="json-btn">JSON</button>
+          </div>
+        </div>
+        <div class="stats" id="stats"></div>
+        <div class="warnings" id="warnings"></div>
+        <div class="hosts" id="hosts"></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

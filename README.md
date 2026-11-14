@@ -68,6 +68,31 @@ Named after Janus, the Roman god of gates and doorways. Ports are doors.
 - Strict input validation, zero compiler warnings, clean under valgrind,
   AddressSanitizer, UBSan and ThreadSanitizer
 
+## Web interface
+
+![Janus Web: a /26 lab network scanned with service detection; an expired certificate and an open Redis are flagged](docs/web.png)
+
+`web/janus_web.py` is a local browser front end (Python standard library only):
+
+```sh
+make && python3 web/janus_web.py     # open http://127.0.0.1:8740
+```
+
+Pick a target and a port list, tick the options (service and version
+detection, host discovery, adaptive timeouts, UDP, banners) and press
+**Scan**. Each host gets a card with its open ports, what runs on them, the
+TLS certificate and STARTTLS result; expired certificates, logins without
+STARTTLS and risky services (Telnet, SMB, RDP, Docker API, ADB, open
+databases) are listed at the top. Scans can be stopped (partial results are
+kept), the last 20 stay in the history, and every result downloads as JSON.
+
+It listens on 127.0.0.1 only, checks the `Host` header (DNS rebinding) and
+the `Origin` of every request that starts a scan (other web sites cannot use
+it), sends a strict Content-Security-Policy and inserts scan data only as text.
+Every field is validated before it becomes an argument of `janus`, so nothing
+typed into the form can turn into an extra option, and only one scan runs at
+a time. Tests: `python3 -m unittest discover -s web -p 'test_*.py'`.
+
 ## Build
 
 Requirements: Linux, `gcc`, `make`. Tests also need `python3`; `make check`
@@ -367,6 +392,10 @@ tests/
   test_json_escape.c    unit test for JSON string escaping
   test_targets.c        unit tests: lists, CIDR edge cases, banner sanitizing
   test_fingerprint.c    unit tests: every --sv parser, truncated and hostile replies
+web/
+  janus_web.py          local browser front end (runs ./janus --json)
+  static/               its page, script, styles and icon
+  test_janus_web.py     argument validation, HTTP guards, a real scan
 docs/
   how-it-works.md       TCP connect scanning explained
 ```
@@ -448,6 +477,7 @@ it, plus cppcheck.
 
 ## Roadmap
 
+- ~~Browser front end~~ (`web/`, see above)
 - Integration as the scanning engine of `network-monitor` (via `--json`)
 
 ## Changelog
