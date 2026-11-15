@@ -478,7 +478,8 @@ it, plus cppcheck.
 ## Roadmap
 
 - ~~Browser front end~~ (`web/`, see above)
-- Integration as the scanning engine of [Lynceus](https://github.com/fas0ftware/lynceus) (via `--json`; Cerberus already uses it)
+- ~~Integration as the scanning engine of [Lynceus](https://github.com/fas0ftware/lynceus)~~ (Lynceus 2.4 runs `janus --sv --json` for its port checks; Cerberus uses it too)
+- Scan profiles (quick / full / UDP) selectable by name
 
 ## Changelog
 
