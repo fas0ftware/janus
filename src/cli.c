@@ -26,7 +26,71 @@ enum {
     OPTION_DISCOVER_PORTS,
     OPTION_SERVICE_VERSION,
     OPTION_ADAPTIVE,
+    OPTION_PROFILE,
 };
+
+/*
+ * Named scan profiles: ready-made sets of options. Anything given on the
+ * command line wins over the profile (e.g. --profile quick --timeout 2000).
+ */
+typedef struct {
+    const char *name;
+    const char *description;
+    const char *ports;  /* port list, or NULL to use top_ports */
+    int top_ports;      /* the n most common ports (TCP or UDP table), 0 = use ports */
+    int timeout_ms;
+    int thread_count;
+    bool adaptive;      /* TCP only; ignored when the scan is UDP */
+    bool detect_version;
+    bool discover;
+    bool open_only;
+    bool udp;
+} scan_profile;
+
+static const scan_profile profiles[] = {
+    {"quick", "the 100 most common TCP ports, short adaptive waits",
+     NULL, TOP_PORTS_MAX, 500, 64, true, false, false, false, false},
+    {"home", "a home network: skip hosts that are down, 100 common ports,\n"
+             "            what runs on them, only hosts with open ports",
+     NULL, TOP_PORTS_MAX, 800, 64, true, true, true, true, false},
+    {"full", "all 65535 TCP ports (slow on a whole network)",
+     "1-65535", 0, 1000, 128, true, false, false, false, false},
+    {"udp", "the 20 most common UDP ports, replies decoded",
+     NULL, UDP_TOP_PORTS_MAX, 1500, 32, false, true, false, false, true},
+};
+#define PROFILE_COUNT (sizeof profiles / sizeof profiles[0])
+
+static const scan_profile *find_profile(const char *name)
+{
+    for (size_t i = 0; i < PROFILE_COUNT; i++) {
+        if (strcmp(profiles[i].name, name) == 0) {
+            return &profiles[i];
+        }
+    }
+    return NULL;
+}
+
+static void print_profiles(FILE *stream)
+{
+    fprintf(stream, "Scan profiles (options on the command line override them):\n\n");
+    for (size_t i = 0; i < PROFILE_COUNT; i++) {
+        const scan_profile *p = &profiles[i];
+        fprintf(stream, "  %-8s  %s\n", p->name, p->description);
+        fprintf(stream, "            =");
+        if (p->udp) {
+            fprintf(stream, " --udp");
+        }
+        if (p->ports != NULL) {
+            fprintf(stream, " -p %s", p->ports);
+        } else {
+            fprintf(stream, " --top-ports %d", p->top_ports);
+        }
+        fprintf(stream, " --timeout %d --threads %d%s%s%s%s\n%s", p->timeout_ms, p->thread_count,
+                p->adaptive ? " --adaptive" : "", p->detect_version ? " --sv" : "",
+                p->discover ? " --discover" : "", p->open_only ? " --open" : "",
+                i + 1 < PROFILE_COUNT ? "\n" : "");
+    }
+}
 
 void print_usage(FILE *stream, const char *program_name)
 {
@@ -63,6 +127,9 @@ void print_usage(FILE *stream, const char *program_name)
             "      --discover-ports <list>\n"
             "                        ports to probe for --discover (default %s);\n"
             "                        implies --discover\n"
+            "      --profile <name>  a ready-made set of options: quick, home, full or udp\n"
+            "                        (--profile list shows what each one sets); options\n"
+            "                        given on the command line win\n"
             "  -4 / -6               use only IPv4 / only IPv6 when resolving names\n"
             "      --json            print the result as JSON (open ports only)\n"
             "  -h, --help            show this help and exit\n"
@@ -232,6 +299,9 @@ parse_status parse_arguments(int argc, char *argv[], scan_options *options)
     const char *discover_port_text = DEFAULT_DISCOVER_PORTS;
     const char *top_text = NULL;
     int top_count = 0;
+    const char *profile_name = NULL;
+    bool timeout_given = false;
+    bool threads_given = false;
 
     options->target = NULL;
     options->ports = NULL;
@@ -264,6 +334,7 @@ parse_status parse_arguments(int argc, char *argv[], scan_options *options)
         {"open", no_argument, NULL, OPTION_OPEN},
         {"discover", no_argument, NULL, OPTION_DISCOVER},
         {"discover-ports", required_argument, NULL, OPTION_DISCOVER_PORTS},
+        {"profile", required_argument, NULL, OPTION_PROFILE},
         {"help", no_argument, NULL, 'h'},
         {"version", no_argument, NULL, 'v'},
         {NULL, 0, NULL, 0}, /* end marker */
@@ -298,6 +369,17 @@ parse_status parse_arguments(int argc, char *argv[], scan_options *options)
         case OPTION_OPEN:
             options->open_only = true;
             break;
+        case OPTION_PROFILE:
+            if (strcmp(optarg, "list") == 0) {
+                print_profiles(stdout);
+                return PARSE_EXIT_SUCCESS;
+            }
+            if (profile_name != NULL) {
+                print_error("--profile given twice");
+                return PARSE_ERROR;
+            }
+            profile_name = optarg;
+            break;
         case OPTION_DISCOVER:
             options->discover = true;
             break;
@@ -320,6 +402,7 @@ parse_status parse_arguments(int argc, char *argv[], scan_options *options)
                             optarg, MIN_TIMEOUT_MS, MAX_TIMEOUT_MS);
                 return PARSE_ERROR;
             }
+            timeout_given = true;
             break;
         case OPTION_THREADS:
             if (parse_bounded_int(optarg, 1, MAX_THREAD_COUNT,
@@ -328,6 +411,7 @@ parse_status parse_arguments(int argc, char *argv[], scan_options *options)
                             optarg, MAX_THREAD_COUNT);
                 return PARSE_ERROR;
             }
+            threads_given = true;
             break;
         case OPTION_JSON:
             options->json_output = true;
@@ -359,6 +443,41 @@ parse_status parse_arguments(int argc, char *argv[], scan_options *options)
     if (target_length == 0 || target_length > 4096) {
         print_error("target must be 1-4096 characters long");
         return PARSE_ERROR;
+    }
+
+    if (profile_name != NULL) {
+        const scan_profile *p = find_profile(profile_name);
+        if (p == NULL) {
+            print_error("unknown profile '%s' (try --profile list)", profile_name);
+            return PARSE_ERROR;
+        }
+        /* Switches only add: a profile cannot turn off what the command line asked for. */
+        options->udp = options->udp || p->udp;
+        options->detect_version = options->detect_version || p->detect_version;
+        options->discover = options->discover || p->discover;
+        options->open_only = options->open_only || p->open_only;
+        if (p->adaptive && !options->udp) {
+            options->adaptive = true;
+        }
+        if (!timeout_given) {
+            options->timeout_ms = p->timeout_ms;
+        }
+        if (!threads_given) {
+            options->thread_count = p->thread_count;
+        }
+        /* Ports from the profile only when none were given; a TCP table size is
+           cut to the UDP table if the command line switched the scan to UDP. */
+        if (!ports_given && top_text == NULL) {
+            if (p->ports != NULL && !options->udp) {
+                port_text = p->ports;
+                ports_given = true;
+            } else if (p->top_ports > 0) {
+                top_count = p->top_ports;
+                if (options->udp && top_count > UDP_TOP_PORTS_MAX) {
+                    top_count = UDP_TOP_PORTS_MAX;
+                }
+            }
+        }
     }
 
     if (options->discover &&

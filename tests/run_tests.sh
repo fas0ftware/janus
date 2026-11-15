@@ -269,6 +269,25 @@ expect_exit "--top-ports and -p together are a usage error" 2 "$BINARY" -t "$HOS
 for bad_top in 0 101 x; do
     expect_exit "rejects --top-ports '$bad_top'" 2 "$BINARY" -t "$HOST" --top-ports "$bad_top"
 done
+# ---- scan profiles ----
+expect_output "--profile list names every profile" "quick.*" "$BINARY" --profile list
+expect_output "--profile list shows the options a profile sets" "--top-ports 100 --timeout 800 --threads 64 --adaptive --sv --discover --open" \
+    "$BINARY" --profile list
+expect_exit "--profile list needs no target" 0 "$BINARY" --profile list
+expect_output "--profile quick scans the 100 common ports" "Scanned 100 port\(s\)" "$BINARY" -t "$HOST" --profile quick
+expect_output "--profile full scans every TCP port" "Scanned 65535 port\(s\)" \
+    "$BINARY" -t "$HOST" --profile full --timeout 300
+expect_output "-p wins over the profile's ports, the profile still adds --sv" "^$OPEN_PORT/tcp +open +http" \
+    "$BINARY" -t "$HOST" --profile home -p "$OPEN_PORT"
+expect_output "--profile udp scans the UDP table" "Scanned 20 port\(s\).*open\|filtered" \
+    "$BINARY" -t "$HOST" --profile udp --timeout 300
+expect_output "-u with a TCP profile scans UDP without --adaptive" "Scanned 20 port\(s\)" \
+    "$BINARY" -t "$HOST" --profile quick -u --timeout 300
+expect_exit "unknown profile is a usage error" 2 "$BINARY" -t "$HOST" --profile nope
+expect_exit "two profiles are a usage error" 2 "$BINARY" -t "$HOST" --profile quick --profile full
+expect_exit "--profile without a name is a usage error" 2 "$BINARY" -t "$HOST" --profile
+expect_exit "a bad option still fails with a profile" 2 "$BINARY" -t "$HOST" --profile quick --timeout 0
+
 expect_exit "-4 and -6 together are a usage error" 2 "$BINARY" -t "$HOST" -4 -6
 expect_exit "CIDR larger than /20 is a usage error" 2 "$BINARY" -t 10.0.0.0/16
 expect_exit "IPv6 CIDR is a usage error" 2 "$BINARY" -t fe80::/64

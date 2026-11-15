@@ -1,7 +1,7 @@
 # Janus
 
 [![CI](https://github.com/fas0ftware/janus/actions/workflows/ci.yml/badge.svg)](https://github.com/fas0ftware/janus/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.9.0-blue)
+![Version](https://img.shields.io/badge/version-1.10.0-blue)
 ![C11](https://img.shields.io/badge/C11-POSIX%20%2B%20pthreads-555)
 ![Checks](https://img.shields.io/badge/ASan%20%C2%B7%20UBSan%20%C2%B7%20TSan%20%C2%B7%20valgrind-clean-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
@@ -34,6 +34,8 @@ Named after Janus, the Roman god of gates and doorways. Ports are doors.
   **`--adaptive`**: wait only as long as the host's measured round-trip time
   needs (the TCP retransmission formula `srtt + 4·rttvar`, at least 100 ms),
   trying silent ports twice. Filtered ports stop costing the full `--timeout`
+- **Scan profiles** (`--profile quick|home|full|udp`): ready-made option sets
+  by name; anything on the command line still wins
 - **IPv4 and IPv6** (`-4` / `-6` to force a family when resolving names)
 - **Several targets per run:** lists (`host1,host2`) and IPv4 **CIDR blocks**
   (`192.168.1.0/24`, from /20 to /32), with `--open` to list only hosts that
@@ -138,6 +140,9 @@ Usage: janus -t <target> [options]
       --discover-ports <list>
                         ports to probe for --discover (default 22,80,443,445,8080);
                         implies --discover
+      --profile <name>  a ready-made set of options: quick, home, full or udp
+                        (--profile list shows what each one sets); options
+                        given on the command line win
   -4 / -6               use only IPv4 / only IPv6 when resolving names
       --json            print the result as JSON (open ports only)
   -h, --help            show this help and exit
@@ -195,6 +200,32 @@ Scanned 254 host(s) in 6.41 s: 2 up, 252 down, 1 with open ports
 listed. With a single host, a silent target prints `Host seems down` and exits
 with 0; run without `--discover` to scan it anyway. If your devices ignore the
 default probe ports, probe others: `--discover-ports 22,80,443,3389,5353`.
+
+Scan profiles save typing. `--profile list` prints what each one sets:
+
+```console
+$ ./janus --profile list
+Scan profiles (options on the command line override them):
+
+  quick     the 100 most common TCP ports, short adaptive waits
+            = --top-ports 100 --timeout 500 --threads 64 --adaptive
+
+  home      a home network: skip hosts that are down, 100 common ports,
+            what runs on them, only hosts with open ports
+            = --top-ports 100 --timeout 800 --threads 64 --adaptive --sv --discover --open
+
+  full      all 65535 TCP ports (slow on a whole network)
+            = -p 1-65535 --timeout 1000 --threads 128 --adaptive
+
+  udp       the 20 most common UDP ports, replies decoded
+            = --udp --top-ports 20 --timeout 1500 --threads 32 --sv
+```
+
+`./janus -t 192.168.1.0/24 --profile home` is the whole home network in one
+command. Options you add win over the profile (`--profile home -p 22,80`
+keeps discovery, `--sv` and `--open` but scans only those two ports), a
+profile only adds switches and never turns one off, and `-u` with a TCP
+profile scans UDP without `--adaptive` (which is TCP only).
 
 A host behind a firewall that drops packets: every silent port costs the
 full `--timeout`. With `--adaptive`, Janus learns from the ports that do
@@ -301,7 +332,7 @@ gains `hosts_up` and `hosts_down`). Every document says `"protocol": "tcp"` or
 $ ./janus -t localhost -p 22,80,443,631,8000 --json
 {
   "scanner": "janus",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "timestamp": "2026-11-11T17:55:00Z",
   "target": "localhost",
   "ip": "127.0.0.1",
@@ -407,7 +438,7 @@ docs/
 adaptive timeout formula, and 97 for
 `--sv`: every fingerprint parser with real, truncated and hostile replies,
 the TLS ClientHello layout and SNI, a real X.509 certificate cut at every
-length and corrupted 2345 ways, STARTTLS reply framing) and 130 end-to-end checks against
+length and corrupted 2345 ways, STARTTLS reply framing) and 142 end-to-end checks against
 local listeners: open/closed/filtered, threads (also across hosts), Ctrl+C, write errors, JSON,
 banners (including a listener that sends terminal escape codes), top ports,
 lists, CIDR, `--open`, unresolvable hosts in a list, IPv6 and `-4`/`-6`,
@@ -416,7 +447,8 @@ closed, open|filtered, JSON, Ctrl+C) and `--sv` (SSH, HTTP on an odd port, a
 real TLS server with a certificate per SNI name, a TLS 1.3-only server,
 SMTP/IMAP/POP3/FTP servers that switch to TLS and one that cannot, Redis,
 MariaDB, a silent service, JSON, Ctrl+C), latency reporting and `--adaptive`
-(same results, a filtered port in 0.2 s instead of 3 s).
+(same results, a filtered port in 0.2 s instead of 3 s) and scan profiles
+(what each sets, command-line options winning, `-u` with a TCP profile).
 
 ![make test](docs/test-results.svg)
 
@@ -479,10 +511,14 @@ it, plus cppcheck.
 
 - ~~Browser front end~~ (`web/`, see above)
 - ~~Integration as the scanning engine of [Lynceus](https://github.com/fas0ftware/lynceus)~~ (Lynceus 2.4 runs `janus --sv --json` for its port checks; Cerberus uses it too)
-- Scan profiles (quick / full / UDP) selectable by name
+- ~~Scan profiles (quick / full / UDP) selectable by name~~ (1.10: `--profile`)
+- A scan profile choice in the web interface
 
 ## Changelog
 
+- **1.10.0** – scan profiles: `--profile quick|home|full|udp` sets ports,
+  timeout, threads and switches by name, `--profile list` shows them. Explicit
+  options win; profiles only add switches. 12 new end-to-end checks.
 - **1.9.0** – measured latency and `--adaptive`. Every answer (SYN-ACK, RST,
   UDP reply, ICMP error) is timed; reports show the host's median latency
   (`latency_ms` in JSON). `--adaptive` keeps a smoothed RTT per host
