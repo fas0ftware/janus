@@ -80,8 +80,10 @@ Named after Janus, the Roman god of gates and doorways. Ports are doors.
 make && python3 web/janus_web.py     # open http://127.0.0.1:8740
 ```
 
-Pick a target and a port list, tick the options (service and version
-detection, host discovery, adaptive timeouts, UDP, banners) and press
+Pick a target and either a **profile** (Quick, Home, Full, UDP: the same
+sets as `--profile`, the page says what each does; Full is for one host, not
+a network) or *Custom*: a port list and the options (service and version
+detection, host discovery, adaptive timeouts, UDP, banners). Then press
 **Scan**. Each host gets a card with its open ports, what runs on them, the
 TLS certificate and STARTTLS result; expired certificates, logins without
 STARTTLS and risky services (Telnet, SMB, RDP, Docker API, ADB, open
@@ -512,7 +514,7 @@ it, plus cppcheck.
 - ~~Browser front end~~ (`web/`, see above)
 - ~~Integration as the scanning engine of [Lynceus](https://github.com/fas0ftware/lynceus)~~ (Lynceus 2.4 runs `janus --sv --json` for its port checks; Cerberus uses it too)
 - ~~Scan profiles (quick / full / UDP) selectable by name~~ (1.10: `--profile`)
-- A scan profile choice in the web interface
+- ~~A scan profile choice in the web interface~~ (Quick / Home / Full / UDP next to Custom)
 
 ## Changelog
 
