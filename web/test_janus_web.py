@@ -8,6 +8,7 @@ import http.client
 import json
 import os
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -61,6 +62,28 @@ class BuildArgvTests(unittest.TestCase):
         argv = self.argv(udp=True, preset="udp20")
         self.assertIn("--udp", argv)
         self.assertNotIn("--top-ports", argv)
+
+    def test_profiles(self):
+        self.assertEqual(self.argv(profile="quick", preset="custom", ports="1", sv=True),
+                         ["/bin/janus", "-t", "192.168.1.0/24", "--json", "--profile", "quick", "--open"])
+        self.assertEqual(self.argv(profile="home")[-2:], ["--profile", "home"], "home already filters")
+        self.assertEqual(jw.build_argv("j", {"target": "nas.home", "profile": "full"}),
+                         ["j", "-t", "nas.home", "--json", "--profile", "full"])
+        self.assertIn("--timeout", self.argv(profile="custom"))
+        self.assertIn("--timeout", self.argv(profile=None))
+        for bad in ("list", "--sv", "everything", 3):
+            with self.subTest(profile=bad), self.assertRaises(jw.ValidationError):
+                self.argv(profile=bad)
+        for target in ("192.168.1.0/24", "10.0.0.1,10.0.0.2"):
+            with self.subTest(target=target), self.assertRaises(jw.ValidationError):
+                jw.build_argv("j", {"target": target, "profile": "full"})
+
+    def test_profiles_exist_in_the_binary(self):
+        if not os.access(JANUS, os.X_OK):
+            self.skipTest("janus is not built")
+        out = subprocess.run([JANUS, "--profile", "list"], capture_output=True, text=True, timeout=10).stdout
+        for name in jw.PROFILES:
+            self.assertRegex(out, rf"(?m)^  {name} ")
 
 
 class NormalizeTests(unittest.TestCase):
@@ -150,6 +173,19 @@ class ServerTests(unittest.TestCase):
         listing = json.loads(self.request("GET", "/api/scans")[2])
         self.assertEqual(listing[0]["id"], scan_id)
         self.assertIsNone(listing[0]["result"], "the history list stays small")
+
+    def test_real_scan_with_a_profile(self):
+        status, _, data = self.request("POST", "/api/scans", {"target": "127.0.0.1", "profile": "quick"})
+        self.assertEqual(status, 202, data)
+        scan_id = json.loads(data)["id"]
+        for _ in range(200):
+            view = json.loads(self.request("GET", f"/api/scans/{scan_id}")[2])
+            if view["state"] != "running":
+                break
+            time.sleep(0.1)
+        self.assertEqual(view["state"], "done", view)
+        self.assertEqual(view["form"]["profile"], "quick")
+        self.assertIn("quick", json.loads(self.request("GET", "/api/info")[2])["profiles"])
 
 
 if __name__ == "__main__":

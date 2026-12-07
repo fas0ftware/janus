@@ -29,6 +29,19 @@
         </label>
 
         <fieldset class="field">
+          <legend class="field__label">Profile</legend>
+          <div class="seg" role="radiogroup">
+            <label><input type="radio" name="profile" value="custom" checked><span>Custom</span></label>
+            <label><input type="radio" name="profile" value="quick"><span>Quick</span></label>
+            <label><input type="radio" name="profile" value="home"><span>Home</span></label>
+            <label><input type="radio" name="profile" value="full"><span>Full</span></label>
+            <label><input type="radio" name="profile" value="udp"><span>UDP</span></label>
+          </div>
+          <p class="hint" id="profile-hint" hidden></p>
+        </fieldset>
+
+        <div id="custom-fields">
+        <fieldset class="field">
           <legend class="field__label">Ports</legend>
           <div class="seg" role="radiogroup">
             <label><input type="radio" name="preset" value="top20" checked><span>Top 20</span></label>
@@ -58,6 +71,7 @@
           <input id="timeout" name="timeout" type="number" min="50" max="10000" step="50" value="1000">
           <span class="field__unit">ms per port</span>
         </label>
+        </div>
 
         <p class="error" id="form-error" role="alert" hidden></p>
         <div class="actions">

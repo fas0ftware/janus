@@ -45,6 +45,14 @@ PRESETS = {
     "udp20": [],  # with --udp, the default list is the 20 most common UDP ports
 }
 
+# janus --profile NAME (src/cli.c): the page shows what each one does, the binary decides how.
+PROFILES = {
+    "quick": "the 100 most common TCP ports, short adaptive waits",
+    "home": "skips hosts that are down, 100 common ports, what runs on them, only hosts with open ports",
+    "full": "all 65535 TCP ports of one host",
+    "udp": "the 20 most common UDP ports, replies decoded",
+}
+
 STATIC_TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
                 ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml"}
 
@@ -73,6 +81,18 @@ def build_argv(janus, form):
         raise ValidationError("target: a host name, an IP address, a list (a,b) or a CIDR block")
     udp = form.get("udp") is True
     argv = [janus, "-t", target, "--json"]
+    many = "/" in target or "," in target
+
+    profile = form.get("profile") or "custom"
+    if profile != "custom":
+        if profile not in PROFILES:
+            raise ValidationError(f"profile: one of custom, {', '.join(PROFILES)}")
+        if profile == "full" and many:
+            raise ValidationError("the full profile scans all 65535 ports: give it one host, not a network")
+        argv += ["--profile", profile]
+        if many and profile != "home":     # home already shows only hosts with open ports
+            argv.append("--open")
+        return argv
 
     preset = form.get("preset", "top20")
     ports = str(form.get("ports", "")).strip()
@@ -108,7 +128,7 @@ def build_argv(janus, form):
         raise ValidationError("adaptive timeouts work for TCP only")
     if udp and form.get("discover"):
         raise ValidationError("host discovery uses TCP; turn it off for a UDP scan")
-    if "/" in target or "," in target:
+    if many:
         argv.append("--open")
     return argv
 
@@ -139,6 +159,7 @@ class Scan:
         self.argv = argv
         self.form = {k: form.get(k) for k in ("target", "preset", "ports", "udp", "sv",
                                               "discover", "adaptive", "banner", "timeout")}
+        self.form["profile"] = form.get("profile") or "custom"   # checked by build_argv already
         self.started = time.time()
         self.finished = None
         self.state = "running"
@@ -246,7 +267,7 @@ def make_handler(app):
                 return
             path = self.path.split("?", 1)[0]
             if path == "/api/info":
-                return self.send(200, {"janus": app.janus, "version": app.janus_version()})
+                return self.send(200, {"janus": app.janus, "version": app.janus_version(), "profiles": PROFILES})
             if path == "/api/scans":
                 with app.lock:
                     return self.send(200, [s.view() | {"result": None} for s in app.scans])

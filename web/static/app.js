@@ -35,15 +35,30 @@ function readForm() {
   const data = new FormData(form);
   return {
     target: data.get("target").trim(),
+    profile: data.get("profile"),
     preset: data.get("preset"),
-    ports: data.get("ports").trim(),
-    timeout: Number(data.get("timeout")),
+    ports: (data.get("ports") || "").trim(),
+    timeout: Number(data.get("timeout") || 1000),
     sv: data.has("sv"), discover: data.has("discover"), adaptive: data.has("adaptive"),
     udp: data.has("udp"), banner: data.has("banner"),
   };
 }
 
+let profiles = {
+  quick: "the 100 most common TCP ports, short adaptive waits",
+  home: "skips hosts that are down, 100 common ports, what runs on them, only hosts with open ports",
+  full: "all 65535 TCP ports of one host",
+  udp: "the 20 most common UDP ports, replies decoded",
+};
+
 function syncForm() {
+  const profile = form.elements.profile.value;
+  const custom = profile === "custom";
+  $("#custom-fields").hidden = !custom;
+  for (const field of $("#custom-fields").querySelectorAll("input")) field.disabled = !custom;
+  $("#profile-hint").hidden = custom;
+  $("#profile-hint").textContent = custom ? "" : `${profiles[profile] || ""} (janus --profile ${profile})`;
+  if (!custom) return;
   const udp = form.elements.udp.checked;
   form.elements.adaptive.disabled = udp;
   form.elements.discover.disabled = udp;
@@ -114,7 +129,9 @@ function render(scan) {
     "well-known": "ports 1–1024", custom: `ports ${f.ports}` }[f.preset] || "";
   const flags = [f.udp ? "UDP" : "TCP", f.sv && "service detection", f.discover && "discovery", f.adaptive && "adaptive"]
     .filter(Boolean).join(" · ");
-  $("#report-sub").textContent = `${portText} · ${flags} · ${scan.elapsed.toFixed(1)} s`;
+  $("#report-sub").textContent = f.profile && f.profile !== "custom"
+    ? `profile ${f.profile} · ${scan.elapsed.toFixed(1)} s`
+    : `${portText} · ${flags} · ${scan.elapsed.toFixed(1)} s`;
 
   const status = $("#status");
   status.className = `status status--${scan.state}`;
@@ -233,6 +250,9 @@ async function loadHistory() {
   }));
 }
 
-api("/api/info").then((info) => { $("#version").textContent = info.version ? `v${info.version}` : "janus"; }).catch(() => {});
+api("/api/info").then((info) => {
+  $("#version").textContent = info.version ? `v${info.version}` : "janus";
+  if (info.profiles) { profiles = info.profiles; syncForm(); }
+}).catch(() => {});
 syncForm();
 loadHistory();
