@@ -1,7 +1,7 @@
 # Janus
 
 [![CI](https://github.com/fas0ftware/janus/actions/workflows/ci.yml/badge.svg)](https://github.com/fas0ftware/janus/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.10.0-blue)
+![Version](https://img.shields.io/badge/version-1.11.0-blue)
 ![C11](https://img.shields.io/badge/C11-POSIX%20%2B%20pthreads-555)
 ![Checks](https://img.shields.io/badge/ASan%20%C2%B7%20UBSan%20%C2%B7%20TSan%20%C2%B7%20valgrind-clean-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
@@ -60,6 +60,10 @@ Named after Janus, the Roman god of gates and doorways. Ports are doors.
   signed it (or that it is self-signed), until when it is valid (**EXPIRED**
   is flagged), its key (`RSA 2048`, `EC P-256`) and its subjectAltName list.
   Host names are sent as SNI, so virtual hosts show the right certificate
+- **Weak TLS warning** (with `--sv`): a `WEAK:` line under ports that speak a
+  protocol older than TLS 1.2, pick a cipher without forward secrecy or 3DES,
+  or present an RSA key under 2048 bits (`tls_weak` in JSON, a red badge in
+  Janus Web). Old cameras, printers and TVs are the usual finds
 - **STARTTLS check** (with `--sv`): SMTP, IMAP, POP3, FTP and PostgreSQL are
   asked to switch to TLS (`STARTTLS`, `STLS`, `AUTH TLS`, `SSLRequest`), so a
   mail server's TLS version and certificate show up too, and a server that
@@ -289,6 +293,14 @@ get `detected.certificate`:
                 "names": ["nas.home.arpa", "192.168.1.10"]}
 ```
 
+and every `detected` object has `tls_weak`, a list of short phrases (empty when
+nothing is weak):
+
+```json
+"tls_weak": ["TLS 1.0 is outdated (use TLS 1.2+)", "no forward secrecy (AES256-SHA)",
+             "RSA 1024 key is too short (2048+)"]
+```
+
 `expired` is judged against the scan's own `timestamp`. The certificate is
 `null` when the server only speaks TLS 1.3, which encrypts it.
 
@@ -334,7 +346,7 @@ gains `hosts_up` and `hosts_down`). Every document says `"protocol": "tcp"` or
 $ ./janus -t localhost -p 22,80,443,631,8000 --json
 {
   "scanner": "janus",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "timestamp": "2026-11-11T17:55:00Z",
   "target": "localhost",
   "ip": "127.0.0.1",
@@ -518,6 +530,9 @@ it, plus cppcheck.
 
 ## Changelog
 
+- **1.11.0** – weak TLS warning: TLS 1.0/1.1 (and SSL 3.0), cipher suites
+  without forward secrecy, 3DES and RSA keys under 2048 bits get a `WEAK:` line,
+  `tls_weak` in JSON and a badge plus a warning in Janus Web. Also for STARTTLS.
 - **1.10.0** – scan profiles: `--profile quick|home|full|udp` sets ports,
   timeout, threads and switches by name, `--profile list` shows them. Explicit
   options win; profiles only add switches. 12 new end-to-end checks.
