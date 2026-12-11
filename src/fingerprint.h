@@ -57,7 +57,19 @@ typedef struct {
     starttls_state starttls_status;
     char starttls[DETECTED_INFO_SIZE];   /* "TLS 1.3, TLS_AES_256_GCM_SHA384" after a STARTTLS upgrade */
     tls_certificate certificate;         /* TLS and STARTTLS only; .present is false otherwise */
+    unsigned tls_version;                /* the ServerHello's choice: 0x0301 = TLS 1.0 ... 0x0304 = TLS 1.3; 0 = unknown */
+    unsigned tls_suite;                  /* cipher suite number; 0 = unknown */
 } service_info;
+
+#define TLS_MAX_WEAKNESSES 4
+#define TLS_WEAKNESS_SIZE 48
+
+/*
+ * What is weak about a TLS (or STARTTLS) port, as short phrases for the WEAK line:
+ * a protocol older than TLS 1.2, a cipher suite without forward secrecy, 3DES,
+ * an RSA key under 2048 bits. Returns how many were written (0 = nothing found).
+ */
+size_t tls_weaknesses(const service_info *info, char out[][TLS_WEAKNESS_SIZE], size_t max);
 
 /* What Janus sent before the reply arrived. The same bytes can mean different things. */
 typedef enum {

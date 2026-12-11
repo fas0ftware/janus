@@ -186,6 +186,40 @@ static void test_tls(void)
     CHECK(!tcp(PROBE_TLS, not_tls, sizeof not_tls, &info), "tls: an echoed ClientHello is not a server");
 }
 
+static void test_tls_weaknesses(void)
+{
+    char weak[TLS_MAX_WEAKNESSES][TLS_WEAKNESS_SIZE];
+    service_info info;
+    unsigned char record[128];
+    static const unsigned char tls13[] = {0x00, 0x2b, 0x00, 0x02, 0x03, 0x04, 0x00, 0x33, 0x00, 0x00};
+    size_t length = server_hello(record, 0x0303, 0x1301, tls13, sizeof tls13);
+    CHECK(tcp(PROBE_TLS, record, length, &info) && tls_weaknesses(&info, weak, TLS_MAX_WEAKNESSES) == 0,
+          "weak: TLS 1.3 is fine");
+    length = server_hello(record, 0x0303, 0xc02f, NULL, 0);
+    CHECK(tcp(PROBE_TLS, record, length, &info) && tls_weaknesses(&info, weak, TLS_MAX_WEAKNESSES) == 0,
+          "weak: TLS 1.2 with ECDHE is fine");
+    length = server_hello(record, 0x0301, 0x0035, NULL, 0);
+    CHECK(tcp(PROBE_TLS, record, length, &info), "weak: TLS 1.0 hello parsed");
+    strcpy(info.certificate.key, "RSA 1024");
+    info.certificate.present = true;
+    size_t n = tls_weaknesses(&info, weak, TLS_MAX_WEAKNESSES);
+    CHECK(n == 3 && strcmp(weak[0], "TLS 1.0 is outdated (use TLS 1.2+)") == 0 &&
+              strcmp(weak[1], "no forward secrecy (AES256-SHA)") == 0 &&
+              strcmp(weak[2], "RSA 1024 key is too short (2048+)") == 0,
+          "weak: the 192.168.1.4 case: old protocol, RSA key exchange, short key");
+    CHECK(tls_weaknesses(&info, weak, 1) == 1, "weak: never more than max");
+    length = server_hello(record, 0x0303, 0x000a, NULL, 0);
+    CHECK(tcp(PROBE_TLS, record, length, &info) && tls_weaknesses(&info, weak, TLS_MAX_WEAKNESSES) == 1 &&
+              strcmp(weak[0], "3DES cipher (Sweet32)") == 0,
+          "weak: 3DES named once, not also as missing forward secrecy");
+    service_info ec = {.service = "tls", .tls_version = 0x0303, .tls_suite = 0xc02b};
+    ec.certificate.present = true;
+    strcpy(ec.certificate.key, "EC P-256");
+    CHECK(tls_weaknesses(&ec, weak, TLS_MAX_WEAKNESSES) == 0, "weak: EC keys are not measured in RSA bits");
+    service_info ssh = {.service = "ssh"};
+    CHECK(tls_weaknesses(&ssh, weak, TLS_MAX_WEAKNESSES) == 0, "weak: nothing for a non-TLS port");
+}
+
 static void test_tls_probe(void)
 {
     unsigned char hello[512];
@@ -569,6 +603,7 @@ int main(void)
     test_ssh();
     test_http();
     test_tls();
+    test_tls_weaknesses();
     test_tls_probe();
     test_certificates();
     test_starttls_replies();

@@ -301,6 +301,8 @@ static void check_starttls(const scan_target *target, uint16_t port, const scan_
     }
     memcpy(info->starttls, tls.info, sizeof info->starttls);
     info->certificate = tls.certificate;
+    info->tls_version = tls.tls_version;
+    info->tls_suite = tls.tls_suite;
     if (!tls.certificate.present && strstr(tls.info, "TLS 1.3") != NULL &&
         starttls_probe(target, port, info->service, true, settings, &tls) == STARTTLS_OK) {
         info->certificate = tls.certificate; /* the TLS 1.2 handshake shows it in clear text */

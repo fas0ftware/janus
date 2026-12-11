@@ -181,6 +181,7 @@ function collectWarnings(hosts) {
       const cert = d.certificate;
       if (cert && cert.expired) add(true, where, `certificate for ${cert.subject} expired on ${cert.not_after.slice(0, 10)}`);
       if (d.starttls && d.starttls.offered === false) add(true, where, `${d.service || p.service} offers no STARTTLS: logins travel in clear text`);
+      if (d.tls_weak && d.tls_weak.length) add(true, where, `weak TLS: ${d.tls_weak.join("; ")}`);
       if (RISKY[p.port] && p.protocol === "tcp") add(false, where, RISKY[p.port]);
     }
   }
@@ -210,6 +211,10 @@ function hostCard(h) {
       if (c.names && c.names.length) details.push(el("div", { class: "detail" }, `names: ${c.names.join(", ")}`));
       badges.push(c.expired ? badge("bad", "expired") : c.not_yet_valid ? badge("warn", "not yet valid") : badge("good", "certificate valid"));
       if (c.self_signed) badges.push(badge("warn", "self-signed"));
+    }
+    if (d && d.tls_weak && d.tls_weak.length) {
+      details.push(el("div", { class: "detail" }, `weak: ${d.tls_weak.join("; ")}`));
+      badges.push(badge("bad", "weak TLS"));
     }
     if (d && d.starttls) {
       if (d.starttls.offered) { details.push(el("div", { class: "detail" }, `starttls: ${d.starttls.tls}`)); badges.push(badge("good", "STARTTLS")); }

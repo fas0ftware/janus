@@ -263,6 +263,31 @@ static const char *tls_cipher_name(unsigned suite)
     }
 }
 
+/* Suites with a plain RSA key exchange: a stolen server key decrypts every recorded session. */
+static bool tls_suite_without_forward_secrecy(unsigned suite)
+{
+    return suite == 0x009c || suite == 0x009d || suite == 0x002f || suite == 0x0035 || suite == 0x000a;
+}
+
+size_t tls_weaknesses(const service_info *info, char out[][TLS_WEAKNESS_SIZE], size_t max)
+{
+    size_t count = 0;
+    if (info->tls_version != 0 && info->tls_version < 0x0303 && count < max) {
+        snprintf(out[count++], TLS_WEAKNESS_SIZE, "%s is outdated (use TLS 1.2+)", tls_version_name(info->tls_version));
+    }
+    if (info->tls_suite == 0x000a && count < max) {
+        snprintf(out[count++], TLS_WEAKNESS_SIZE, "3DES cipher (Sweet32)");
+    } else if (tls_suite_without_forward_secrecy(info->tls_suite) && count < max) {
+        snprintf(out[count++], TLS_WEAKNESS_SIZE, "no forward secrecy (%s)", tls_cipher_name(info->tls_suite));
+    }
+    unsigned bits = 0;
+    if (info->certificate.present && sscanf(info->certificate.key, "RSA %u", &bits) == 1 && bits > 0 && bits < 2048 &&
+        count < max) {
+        snprintf(out[count++], TLS_WEAKNESS_SIZE, "RSA %u key is too short (2048+)", bits);
+    }
+    return count;
+}
+
 static const char *tls_alert_name(unsigned description)
 {
     switch (description) {
@@ -461,6 +486,8 @@ static bool identify_tls(const unsigned char *data, size_t length, service_info 
     }
     append_text(out->info, sizeof out->info, ", ", tls_version_name(version));
     append_text(out->info, sizeof out->info, ", ", tls_cipher_name(suite));
+    out->tls_version = version;
+    out->tls_suite = suite;
 
     /* Look for the Certificate message and parse the first (the server's own) certificate. */
     size_t offset = hello_end;

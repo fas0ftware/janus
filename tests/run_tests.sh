@@ -620,7 +620,7 @@ import json, sys
 d = json.loads(sys.argv[1])
 ports = {p["port"]: p for p in d["open_ports"]}
 ssh, http, mysql, silent = (ports[int(x)] for x in sys.argv[2:6])
-expected = {"service": "ssh", "product": "JanusTest", "version": "1.0", "info": "", "starttls": None, "certificate": None}
+expected = {"service": "ssh", "product": "JanusTest", "version": "1.0", "info": "", "starttls": None, "certificate": None, "tls_weak": []}
 assert ssh["detected"] == expected, ssh
 assert http["detected"]["service"] == "http" and http["detected"]["product"] == "SimpleHTTP", http
 assert mysql["detected"]["product"] == "MariaDB" and mysql["detected"]["version"] == "10.11.6", mysql

@@ -201,6 +201,16 @@ static void print_version_table(const scan_report *report, int state_width)
         if (result->detected != NULL && result->detected->certificate.present) {
             print_certificate_text(&result->detected->certificate, report->started_at);
         }
+        if (result->detected != NULL) {
+            char weak[TLS_MAX_WEAKNESSES][TLS_WEAKNESS_SIZE];
+            size_t weak_count = tls_weaknesses(result->detected, weak, TLS_MAX_WEAKNESSES);
+            for (size_t w = 0; w < weak_count; w++) {
+                printf(w == 0 ? "%-10s WEAK: %s" : "%s; %s", "", weak[w]);
+            }
+            if (weak_count > 0) {
+                printf("\n");
+            }
+        }
         if (report->show_banner && result->banner[0] != '\0') {
             printf("%-10s banner: %s\n", "", result->banner);
         }
@@ -382,7 +392,14 @@ static void print_detected_json(const service_info *detected, const char *now)
         printf("}");
     }
     print_certificate_json(&detected->certificate, now);
-    printf("}");
+    char weak[TLS_MAX_WEAKNESSES][TLS_WEAKNESS_SIZE];
+    size_t weak_count = tls_weaknesses(detected, weak, TLS_MAX_WEAKNESSES);
+    printf(", \"tls_weak\": [");
+    for (size_t i = 0; i < weak_count; i++) {
+        printf("%s", i ? ", " : "");
+        print_json_string(weak[i]);
+    }
+    printf("]}");
 }
 
 /* One JSON array of the ports in a given state, e.g. "open_ports": [ {...}, {...} ], with a trailing comma. */
