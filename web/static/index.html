@@ -1,9 +1,12 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="no-js">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Janus Web</title>
+  <!-- Apply the saved or system theme before first paint (no flash) -->
+  <script src="/static/theme.js"></script>
   <link rel="icon" href="/static/janus.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/app.js" defer></script>
@@ -16,6 +19,7 @@
       <span class="brand__ver" id="version">…</span>
     </div>
     <p class="top__note">Scan only devices you own or are allowed to test.</p>
+    <button class="theme-toggle" type="button" aria-label="Switch to dark mode"><span class="theme-toggle__label">Dark</span></button>
   </header>
 
   <main class="layout">
