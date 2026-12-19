@@ -563,8 +563,8 @@ assert only13["info"].startswith("TLS 1.3") and only13["certificate"] is None, o
         set -- $entry
         port=$((STARTTLS_PORT + $1))
         if grep -qE "^$port/tcp +open +$2 " <<<"$starttls_out" &&
-            grep -A2 -E "^$port/tcp" <<<"$starttls_out" | grep -qE "^ +starttls: TLS 1\.[23], " &&
-            grep -A3 -E "^$port/tcp" <<<"$starttls_out" | grep -qE "^ +cert: localhost, self-signed"; then
+            grep -qE "^ +starttls: TLS 1\.[23], " < <(grep -A2 -E "^$port/tcp" <<<"$starttls_out") &&
+            grep -qE "^ +cert: localhost, self-signed" < <(grep -A3 -E "^$port/tcp" <<<"$starttls_out"); then
             pass "--sv: $2 STARTTLS upgrade shows TLS version and certificate"
         else
             fail "--sv: $2 STARTTLS upgrade shows TLS version and certificate"
